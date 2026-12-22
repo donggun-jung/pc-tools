@@ -33,7 +33,7 @@
 - Windows: `windows/<도구>/` + README. 빌드가 필요한 도구면 `.github/workflows/windows-release.yml`에 같은 모양의 job과 태그 패턴(`<도구 id>-v*`)을 추가한다.
 - Mac: `mac/<도구>/` + README. 스크립트형 도구는 폴더를 zip으로 묶어 Release에 올리는 workflow를 같은 방식으로 추가한다.
 - `catalog.json`에 항목 추가. 필드: `id`, `name`, `platform`(`windows`|`mac`), `version`, `released`, `summary`, `hotkey`(선택), `hotkey_action`(선택), `details`[], `requirements`, `download`, `checksum`, `source`, `steps`[].
-  페이지는 `https://github.com/donggun-jung/pc-tools/`로 시작하는 링크만 보여준다.
+  페이지는 `https://github.com/donggun-jung/pc-tools/` 아래의 링크만 보여준다: `download`·`checksum`은 `releases/download/…`, `source`는 `tree/…` 또는 `blob/…`.
 
 ## 페이지(site/) 자체를 바꿀 때
 

@@ -7,6 +7,9 @@
   var LOCAL = '/catalog.json';
   var REPO_ORIGIN = 'https://github.com';
   var REPO_PATH = '/donggun-jung/pc-tools/';
+  // Where each kind of link may point inside the repository.
+  var RELEASE_FILES = [REPO_PATH + 'releases/download/'];
+  var SOURCE_PAGES = [REPO_PATH + 'tree/', REPO_PATH + 'blob/'];
   var PLATFORMS = ['windows', 'mac'];
   var shown = null;
 
@@ -22,12 +25,14 @@
     if (label) a.setAttribute('aria-label', label);
     return a;
   }
-  // Only links into this repository, judged after URL normalization (so "../" or "%2e%2e" cannot walk out).
-  function safeLink(url) {
+  // Only links into the allowed part of this repository (release files, or source pages),
+  // judged after URL normalization (so "../" or "%2e%2e" cannot walk out).
+  function safeLink(url, prefixes) {
     if (typeof url !== 'string') return null;
     var u;
     try { u = new URL(url); } catch (e) { return null; }
-    if (u.origin !== REPO_ORIGIN || u.pathname.indexOf(REPO_PATH) !== 0) return null;
+    if (u.origin !== REPO_ORIGIN) return null;
+    if (!prefixes.some(function (p) { return u.pathname.indexOf(p) === 0; })) return null;
     return u.href;
   }
   function fileName(url) {
@@ -60,14 +65,14 @@
     if (t.summary) a.appendChild(el('p', 'sum', str(t.summary)));
 
     var acts = el('div', 'acts');
-    var dl = safeLink(t.download);
+    var dl = safeLink(t.download, RELEASE_FILES);
     if (dl) {
       var file = fileName(dl);
       var b = link('btn', '다운로드 ', dl, name + ' 다운로드 (' + file + ')');
       b.appendChild(el('span', 'btnm', file));
       acts.appendChild(b);
     }
-    var src = safeLink(t.source);
+    var src = safeLink(t.source, SOURCE_PAGES);
     if (src) acts.appendChild(link('lnk', '설명·소스', src, name + ' 설명과 소스'));
     a.appendChild(acts);
 
@@ -90,7 +95,7 @@
       a.appendChild(ul);
     }
 
-    var steps = list(t.steps), extra = list(t.optional_steps), sum = safeLink(t.checksum);
+    var steps = list(t.steps), extra = list(t.optional_steps), sum = safeLink(t.checksum, RELEASE_FILES);
     if (steps.length || extra.length || sum) {
       var how = el('details', 'how');
       how.open = openHow;
