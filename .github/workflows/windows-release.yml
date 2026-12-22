@@ -4,6 +4,9 @@
 #   tag  monitorsaver-v<version>    -> build + smoke run + GitHub Release with MonitorSaver-<version>.zip
 #
 # The tag version must equal Program.Version in the source (fail-closed).
+# Two jobs: the build job runs with a read-only token (and does not keep it in .git/config);
+# only the release job, which runs only when the ref is a tag (a tag push, or a manual run started on a tag)
+# and executes no repository code, can write.
 # Public repo: GitHub-hosted runner minutes are free. Actions must be pinned to full commit SHAs (repo ruleset).
 name: windows-release
 
@@ -24,11 +27,16 @@ jobs:
   monitorsaver:
     runs-on: windows-latest
     permissions:
-      contents: write   # only used by the release step on tag pushes
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      sha: ${{ steps.pkg.outputs.sha }}
     env:
       TOOL_DIR: windows/MonitorSaver
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
 
       - name: Read source version
         id: ver
@@ -89,16 +97,35 @@ jobs:
             ${{ runner.temp }}/MonitorSaver-${{ steps.ver.outputs.version }}.zip
             ${{ runner.temp }}/MonitorSaver-${{ steps.ver.outputs.version }}.zip.sha256
 
+  monitorsaver-release:
+    needs: monitorsaver
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    permissions:
+      contents: write   # gh release create
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: MonitorSaver-${{ needs.monitorsaver.outputs.version }}
+          path: ${{ runner.temp }}
+
+      - name: Check downloaded zip matches the build
+        shell: pwsh
+        run: |
+          $v = '${{ needs.monitorsaver.outputs.version }}'
+          $sha = (Get-FileHash "$env:RUNNER_TEMP/MonitorSaver-$v.zip" -Algorithm SHA256).Hash.ToLower()
+          if ($sha -ne '${{ needs.monitorsaver.outputs.sha }}') { throw "zip sha256 $sha does not match build output" }
+
       - name: Release
-        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $v = '${{ steps.ver.outputs.version }}'
+          $v = '${{ needs.monitorsaver.outputs.version }}'
           $notes = "MonitorSaver $v — Windows 10/11, 관리자 권한 불필요.`n`n" +
                    "받은 zip은 압축을 풀기 전에 속성 → '차단 해제'를 체크하세요.`n`n" +
-                   "SHA-256: ${{ steps.pkg.outputs.sha }}`n`n" +
+                   "SHA-256: ${{ needs.monitorsaver.outputs.sha }}`n`n" +
                    "변경 내역: windows/MonitorSaver/README.md"
           gh release create "$env:GITHUB_REF_NAME" `
             "$env:RUNNER_TEMP/MonitorSaver-$v.zip" "$env:RUNNER_TEMP/MonitorSaver-$v.zip.sha256" `
