@@ -13,10 +13,13 @@ node tests/site-app.test.js >/dev/null || { echo "site tests failed — run: nod
 cmp -s catalog.json site/catalog.json || { echo "site/catalog.json differs from catalog.json — copy it first"; exit 1; }
 # Deploy only what is merged: a clean tree whose HEAD is the latest origin/main.
 git fetch -q origin
-[ -z "$(git status --porcelain)" ] \
-  || { echo "working tree has uncommitted or untracked changes — commit or clean them first"; exit 1; }
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
-  || { echo "HEAD is not origin/main — check out the latest main first"; exit 1; }
+# Each lookup must succeed on its own; a failed or empty answer stops the deploy.
+STATUS=$(git status --porcelain) || { echo "git status failed — cannot tell whether the tree is clean"; exit 1; }
+HEAD_SHA=$(git rev-parse --verify HEAD) || { echo "git rev-parse HEAD failed"; exit 1; }
+MAIN_SHA=$(git rev-parse --verify origin/main) || { echo "git rev-parse origin/main failed"; exit 1; }
+[ -n "$HEAD_SHA" ] && [ -n "$MAIN_SHA" ] || { echo "empty commit id from git rev-parse"; exit 1; }
+[ -z "$STATUS" ] || { echo "working tree has uncommitted or untracked changes — commit or clean them first"; exit 1; }
+[ "$HEAD_SHA" = "$MAIN_SHA" ] || { echo "HEAD is not origin/main — check out the latest main first"; exit 1; }
 DEST=tgbot:/opt/pc-tools/site/
 RSYNC=(rsync -rlc --delete --exclude '.DS_Store')
 echo "--- files the sync would delete on the server ---"

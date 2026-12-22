@@ -42,6 +42,7 @@
 3. 보안 규칙: 페이지는 인라인 스크립트도 인라인 스타일도 쓰지 않는다(`infra/nginx-default.conf`의 CSP가 `script-src 'self'`, `style-src`에 `'unsafe-inline'` 없음). 스타일은 `site/style.css`, SUIT 글꼴은 `site/fonts/`(OFL, 라이선스 파일 동봉)에서 직접 낸다. 새 외부 출처(글꼴·API)가 생기면 CSP 목록도 같이 고치고, 고친 nginx 설정은 서버의 `/opt/pc-tools/nginx-default.conf`에도 반영해야 한다(컨테이너 재시작 필요 — 서버 절차는 vps-ops-recovery).
 4. 원격 목록은 `textContent`로만 그리고, 링크는 URL 정규화 뒤 이 저장소의 정해진 경로만 허용한다(다운로드·확인값은 `releases/download/`, 설명·소스는 `tree/`·`blob/`). 비었거나 깨진 목록은 이미 보이는 목록을 지우지 않는다.
 5. PR → 머지 → `scripts/deploy.sh` (rsync + 확인. 컨테이너 재시작 불필요). 라이브 변경은 오너 승인 대상(`apps.yml` `deploy_approval: owner`).
+   사이트 파일과 nginx 설정을 같이 바꿨으면 **사이트 파일을 먼저, nginx 설정과 컨테이너 재시작은 그다음**에 한다(설정을 먼저 바꾸면 옛 페이지의 인라인 스타일이 새 CSP에 막혀 서식이 빠진다. 사이트를 먼저 올리면 옛 CSP가 자체 글꼴만 막아 잠깐 대체 글꼴로 보인다).
 
 ## 확인
 
