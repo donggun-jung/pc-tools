@@ -39,7 +39,7 @@
 
 1. 디자인 원본: Claude Design 프로젝트 "tools.jdg.dev — 도구 다운로드 페이지" (`Page.dc.html`). 시각 변경은 원본부터 고친 뒤 `site/index.html`에 옮긴다.
 2. `cp catalog.json site/catalog.json` (사본 동기화) → `node tests/site-app.test.js` 전부 PASS.
-3. 보안 규칙: 페이지는 인라인 스크립트를 쓰지 않는다(`infra/nginx-default.conf`의 CSP가 `script-src 'self'`). 새 외부 출처(글꼴·API)가 생기면 CSP 목록도 같이 고치고, 고친 nginx 설정은 서버의 `/opt/pc-tools/nginx-default.conf`에도 반영해야 한다(컨테이너 재시작 필요 — 서버 절차는 vps-ops-recovery).
+3. 보안 규칙: 페이지는 인라인 스크립트도 인라인 스타일도 쓰지 않는다(`infra/nginx-default.conf`의 CSP가 `script-src 'self'`, `style-src`에 `'unsafe-inline'` 없음). 스타일은 `site/style.css`, SUIT 글꼴은 `site/fonts/`(OFL, 라이선스 파일 동봉)에서 직접 낸다. 새 외부 출처(글꼴·API)가 생기면 CSP 목록도 같이 고치고, 고친 nginx 설정은 서버의 `/opt/pc-tools/nginx-default.conf`에도 반영해야 한다(컨테이너 재시작 필요 — 서버 절차는 vps-ops-recovery).
 4. 원격 목록은 `textContent`로만 그리고, 링크는 URL 정규화 뒤 이 저장소의 정해진 경로만 허용한다(다운로드·확인값은 `releases/download/`, 설명·소스는 `tree/`·`blob/`). 비었거나 깨진 목록은 이미 보이는 목록을 지우지 않는다.
 5. PR → 머지 → `scripts/deploy.sh` (rsync + 확인. 컨테이너 재시작 불필요). 라이브 변경은 오너 승인 대상(`apps.yml` `deploy_approval: owner`).
 
