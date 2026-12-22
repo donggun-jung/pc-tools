@@ -68,6 +68,14 @@ const hasCard = box => box.all().some(n => n.className === 'card');
   trav.tools[0].checksum = 'https://github.com.evil.example/donggun-jung/pc-tools/x';
   await run('path traversal and look-alike hosts are dropped', { local: trav, remote: 'fail' },
     b => hasCard(b.windows) && links(b.windows).length === 0);
+  const wide = JSON.parse(JSON.stringify(good));
+  wide.tools[0].download = 'https://github.com/donggun-jung/pc-tools/files/123/MonitorSaver.zip';
+  wide.tools[0].checksum = 'https://github.com/donggun-jung/pc-tools/issues/1';
+  wide.tools[0].source = 'https://github.com/donggun-jung/pc-tools/releases/download/x/y.zip';
+  await run('links outside their allowed repo path (files/, issues/, source → release) are dropped', { local: wide, remote: 'fail' },
+    b => hasCard(b.windows) && links(b.windows).length === 0);
+  await run('catalog links (release download, checksum, source tree) are kept', { local: good, remote: 'fail' },
+    b => { const l = links(b.windows); return [tool.download, tool.checksum, tool.source].every(u => l.includes(u)); });
   const plat = { tools: [{ name: 'X', platform: 'linux' }] };
   await run('unknown platform only → treated as unusable, local list kept', { local: good, remote: plat },
     b => hasCard(b.windows));

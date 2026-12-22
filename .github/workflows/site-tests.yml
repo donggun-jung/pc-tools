@@ -1,0 +1,42 @@
+# Page checks on PRs that touch the page or the tool list.
+#
+# The live page reads catalog.json from main at runtime, so a broken catalog would show up
+# right after merge, with no deploy in between. This runs the same checks as scripts/deploy.sh
+# before merge: the page script tests, the site/ copy of the catalog matching the root one,
+# and both files parsing as JSON.
+# Public repo: GitHub-hosted runner minutes are free. Actions must be pinned to full commit SHAs (repo ruleset).
+name: site-tests
+
+on:
+  pull_request:
+    paths:
+      - "site/**"
+      - "catalog.json"
+      - "tests/**"
+      - ".github/workflows/site-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Catalog files parse as JSON
+        run: node -e 'for (const f of ["catalog.json", "site/catalog.json"]) JSON.parse(require("fs").readFileSync(f, "utf8"))'
+
+      - name: site/catalog.json matches catalog.json
+        run: cmp catalog.json site/catalog.json
+
+      - name: Page script tests
+        run: node tests/site-app.test.js

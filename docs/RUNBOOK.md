@@ -33,15 +33,16 @@
 - Windows: `windows/<도구>/` + README. 빌드가 필요한 도구면 `.github/workflows/windows-release.yml`에 같은 모양의 job과 태그 패턴(`<도구 id>-v*`)을 추가한다.
 - Mac: `mac/<도구>/` + README. 스크립트형 도구는 폴더를 zip으로 묶어 Release에 올리는 workflow를 같은 방식으로 추가한다.
 - `catalog.json`에 항목 추가. 필드: `id`, `name`, `platform`(`windows`|`mac`), `version`, `released`, `summary`, `hotkey`(선택), `hotkey_action`(선택), `details`[], `requirements`, `download`, `checksum`, `source`, `steps`[].
-  페이지는 `https://github.com/donggun-jung/pc-tools/`로 시작하는 링크만 보여준다.
+  페이지는 `https://github.com/donggun-jung/pc-tools/` 아래의 링크만 보여준다: `download`·`checksum`은 `releases/download/…`, `source`는 `tree/…` 또는 `blob/…`.
 
 ## 페이지(site/) 자체를 바꿀 때
 
 1. 디자인 원본: Claude Design 프로젝트 "tools.jdg.dev — 도구 다운로드 페이지" (`Page.dc.html`). 시각 변경은 원본부터 고친 뒤 `site/index.html`에 옮긴다.
 2. `cp catalog.json site/catalog.json` (사본 동기화) → `node tests/site-app.test.js` 전부 PASS.
-3. 보안 규칙: 페이지는 인라인 스크립트를 쓰지 않는다(`infra/nginx-default.conf`의 CSP가 `script-src 'self'`). 새 외부 출처(글꼴·API)가 생기면 CSP 목록도 같이 고치고, 고친 nginx 설정은 서버의 `/opt/pc-tools/nginx-default.conf`에도 반영해야 한다(컨테이너 재시작 필요 — 서버 절차는 vps-ops-recovery).
-4. 원격 목록은 `textContent`로만 그리고, 링크는 URL 정규화 뒤 `https://github.com/donggun-jung/pc-tools/` 아래만 허용한다. 비었거나 깨진 목록은 이미 보이는 목록을 지우지 않는다.
+3. 보안 규칙: 페이지는 인라인 스크립트도 인라인 스타일도 쓰지 않는다(`infra/nginx-default.conf`의 CSP가 `script-src 'self'`, `style-src`에 `'unsafe-inline'` 없음). 스타일은 `site/style.css`, SUIT 글꼴은 `site/fonts/`(OFL, 라이선스 파일 동봉)에서 직접 낸다. 새 외부 출처(글꼴·API)가 생기면 CSP 목록도 같이 고치고, 고친 nginx 설정은 서버의 `/opt/pc-tools/nginx-default.conf`에도 반영해야 한다(컨테이너 재시작 필요 — 서버 절차는 vps-ops-recovery).
+4. 원격 목록은 `textContent`로만 그리고, 링크는 URL 정규화 뒤 이 저장소의 정해진 경로만 허용한다(다운로드·확인값은 `releases/download/`, 설명·소스는 `tree/`·`blob/`). 비었거나 깨진 목록은 이미 보이는 목록을 지우지 않는다.
 5. PR → 머지 → `scripts/deploy.sh` (rsync + 확인. 컨테이너 재시작 불필요). 라이브 변경은 오너 승인 대상(`apps.yml` `deploy_approval: owner`).
+   사이트 파일과 nginx 설정을 같이 바꿨으면 **사이트 파일을 먼저, nginx 설정과 컨테이너 재시작은 그다음**에 한다(설정을 먼저 바꾸면 옛 페이지의 인라인 스타일이 새 CSP에 막혀 서식이 빠진다. 사이트를 먼저 올리면 옛 CSP가 자체 글꼴만 막아 잠깐 대체 글꼴로 보인다).
 
 ## 확인
 
