@@ -5,7 +5,8 @@
 #
 # The tag version must equal Program.Version in the source (fail-closed).
 # Two jobs: the build job runs with a read-only token (and does not keep it in .git/config);
-# only the release job, which runs on tag pushes alone and executes no repository code, can write.
+# only the release job, which runs only when the ref is a tag (a tag push, or a manual run started on a tag)
+# and executes no repository code, can write.
 # Public repo: GitHub-hosted runner minutes are free. Actions must be pinned to full commit SHAs (repo ruleset).
 name: windows-release
 
