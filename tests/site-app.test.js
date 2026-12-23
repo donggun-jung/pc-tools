@@ -5,6 +5,10 @@ const vm = require('vm');
 const path = require('path');
 const APP = process.argv[2] || path.join(__dirname, '..', 'site', 'app.js');
 const src = fs.readFileSync(APP, 'utf8');
+// The page script as it was before the sha256 field existed (what the server runs until the next deploy).
+const OLD_SRC = fs.readFileSync(path.join(__dirname, 'fixtures', 'app-before-sha256.js'), 'utf8');
+// Any HTML-parsing write (innerHTML, outerHTML, insertAdjacentHTML) fails the scenario: text goes in as text only.
+let htmlWrites = 0;
 
 function makeNode(tag) {
   return {
@@ -14,10 +18,13 @@ function makeNode(tag) {
     appendChild(c) { if (c.isFrag) { this.children.push(...c.children); } else { this.children.push(c); } return c; },
     setAttribute(k, v) { this.attrs[k] = v; },
     all() { return [this].concat(...this.children.map(c => c.all ? c.all() : [])); },
+    set innerHTML(v) { htmlWrites++; }, get innerHTML() { return ''; },
+    set outerHTML(v) { htmlWrites++; }, get outerHTML() { return ''; },
+    insertAdjacentHTML() { htmlWrites++; },
   };
 }
 
-function run(name, responses, check) {
+function run(name, responses, check, script) {
   const boxes = { windows: makeNode('div'), mac: makeNode('div') };
   const counts = { windows: makeNode('span'), mac: makeNode('span') };
   const document = {
@@ -37,9 +44,10 @@ function run(name, responses, check) {
   };
   const ctx = { document, fetch, URL, setTimeout, clearTimeout, AbortController, console, Promise, JSON };
   vm.createContext(ctx);
-  vm.runInContext(src, ctx);
+  htmlWrites = 0;
+  vm.runInContext(script || src, ctx);
   return new Promise(res => setTimeout(res, 50)).then(() => {
-    const ok = check(boxes, counts);
+    const ok = check(boxes, counts) && htmlWrites === 0;
     console.log((ok ? 'PASS ' : 'FAIL ') + name);
     if (!ok) process.exitCode = 1;
   });
@@ -79,6 +87,52 @@ const hasCard = box => box.all().some(n => n.className === 'card');
   const plat = { tools: [{ name: 'X', platform: 'linux' }] };
   await run('unknown platform only → treated as unusable, local list kept', { local: good, remote: plat },
     b => hasCard(b.windows));
+  // sha256: shown (value + PowerShell command) only when it is 64 lowercase hex characters.
+  const byClass = (box, cls) => box.all().filter(n => n.className === cls);
+  const SHA_RE = /^[0-9a-f]{64}$/;
+  await run('catalog sha256 fields are 64 lowercase hex characters (when present)', { local: good, remote: 'fail' },
+    () => good.tools.every(t => t.sha256 === undefined || (typeof t.sha256 === 'string' && SHA_RE.test(t.sha256))));
+  const withSha = JSON.parse(JSON.stringify(good)); withSha.tools[0].sha256 = 'ab'.repeat(32);
+  await run('valid sha256 shows the value and the PowerShell command', { local: withSha, remote: 'fail' },
+    b => { const v = byClass(b.windows, 'hashv'), c = byClass(b.windows, 'hashc'), f = tool.download.split('/').pop();
+      return v.length === 1 && v[0].textContent === 'ab'.repeat(32)
+        && c.length === 1 && c[0].textContent === "Get-FileHash -LiteralPath '.\\" + f + "' -Algorithm SHA256"
+        && links(b.windows).includes(tool.checksum); });
+  const noSha = JSON.parse(JSON.stringify(good)); delete noSha.tools[0].sha256;
+  await run('no sha256 field → no value block, .sha256 link still shown', { local: noSha, remote: 'fail' },
+    b => hasCard(b.windows) && byClass(b.windows, 'hash').length === 0 && links(b.windows).includes(tool.checksum));
+  for (const [label, bad] of [['uppercase', 'AB'.repeat(32)], ['63 chars', 'a'.repeat(63)], ['65 chars', 'a'.repeat(65)],
+    ['with prefix', 'sha256:' + 'a'.repeat(64)], ['64 non-hex letters', 'g'.repeat(64)], ['mixed non-hex', 'z' + 'a'.repeat(63)], ['number', 12345], ['array', ['a'.repeat(64)]]]) {
+    const c = JSON.parse(JSON.stringify(good)); c.tools[0].sha256 = bad;
+    await run('malformed sha256 (' + label + ') is not shown', { local: c, remote: 'fail' },
+      b => hasCard(b.windows) && byClass(b.windows, 'hash').length === 0 && links(b.windows).includes(tool.checksum));
+  }
+  const html = JSON.parse(JSON.stringify(good)); html.tools[0].sha256 = '<img src=x onerror=alert(1)>' + 'a'.repeat(36);
+  await run('sha256 containing HTML is not shown', { local: html, remote: 'fail' },
+    b => hasCard(b.windows) && byClass(b.windows, 'hash').length === 0 && !/<img/.test(b.windows.textContent));
+  const noDl = JSON.parse(JSON.stringify(withSha)); noDl.tools[0].download = 'https://example.com/x.zip';
+  await run('sha256 without a usable download link is not shown', { local: noDl, remote: 'fail' },
+    b => hasCard(b.windows) && byClass(b.windows, 'hash').length === 0);
+  const mac = JSON.parse(JSON.stringify(withSha)); mac.tools[0].platform = 'mac';
+  await run('mac tool shows the value without the PowerShell command', { local: mac, remote: 'fail' },
+    b => byClass(b.mac, 'hashv').length === 1 && byClass(b.mac, 'hashc').length === 0);
+  // The command line is shown only for a plain zip name from the URL path; otherwise the value stays and the command goes.
+  const dlBase = tool.download;
+  for (const [label, url] of [['semicolon', dlBase + ';'], ['encoded newline', dlBase + '%0Arm'], ['single quote', dlBase.replace(/\.zip$/, "'x.zip")],
+    ['backtick', dlBase.replace(/\.zip$/, '`x.zip')], ['query', dlBase + '?x=1'], ['fragment', dlBase + '#/other.zip'],
+    ['encoded space', dlBase.replace(/\.zip$/, '%20x.zip')], ['not a zip', dlBase + '.exe'], ['dot first', dlBase.replace(/MonitorSaver-3\.1\.zip$/, '.hidden.zip')]]) {
+    const c = JSON.parse(JSON.stringify(withSha)); c.tools[0].download = url;
+    await run('download URL with ' + label + ' → command hidden, value and .sha256 link shown', { local: c, remote: 'fail' },
+      b => byClass(b.windows, 'hashv').length === 1 && byClass(b.windows, 'hashc').length === 0 && links(b.windows).includes(tool.checksum));
+  }
+  await run('button file name unchanged by the command rule', { local: withSha, remote: 'fail' },
+    b => byClass(b.windows, 'btnm').map(n => n.textContent).join() === dlBase.split('/').pop() && links(b.windows).includes(dlBase));
+  await run('old page script + new catalog: card, download and .sha256 links as before, no value block', { local: good, remote: good },
+    b => hasCard(b.windows) && links(b.windows).includes(tool.download) && links(b.windows).includes(tool.checksum)
+      && byClass(b.windows, 'hash').length === 0, OLD_SRC);
+  const htmlCheck = JSON.parse(JSON.stringify(withSha)); htmlCheck.tools[0].summary = '<b>x</b>';
+  await run('HTML in text fields stays text (no HTML-parsing writes)', { local: htmlCheck, remote: 'fail' },
+    b => b.windows.all().some(n => n.className === 'sum' && n.textContent === '<b>x</b>'));
   await run('counts reflect platforms', { local: good, remote: 'fail' },
     (b, c) => c.windows.textContent === '1' && c.mac.textContent === '0' && /아직 없습니다/.test(b.mac.textContent));
 })();
