@@ -41,6 +41,8 @@
   }
   function str(v) { return typeof v === 'string' ? v : ''; }
   function list(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }) : []; }
+  // SHA-256 of the download as 64 lowercase hex characters; anything else is not shown.
+  function sha256(v) { return typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : ''; }
   function validTool(t) {
     return t && typeof t === 'object' && str(t.name) && PLATFORMS.indexOf(t.platform) !== -1;
   }
@@ -66,8 +68,8 @@
 
     var acts = el('div', 'acts');
     var dl = safeLink(t.download, RELEASE_FILES);
+    var file = dl ? fileName(dl) : '';
     if (dl) {
-      var file = fileName(dl);
       var b = link('btn', '다운로드 ', dl, name + ' 다운로드 (' + file + ')');
       b.appendChild(el('span', 'btnm', file));
       acts.appendChild(b);
@@ -96,7 +98,8 @@
     }
 
     var steps = list(t.steps), extra = list(t.optional_steps), sum = safeLink(t.checksum, RELEASE_FILES);
-    if (steps.length || extra.length || sum) {
+    var hash = dl ? sha256(t.sha256) : '';
+    if (steps.length || extra.length || sum || hash) {
       var how = el('details', 'how');
       how.open = openHow;
       how.appendChild(el('summary', 'hows', '설치 방법'));
@@ -105,6 +108,17 @@
         steps.forEach(function (s, i) { ol.appendChild(step(String(i + 1), s)); });
         extra.forEach(function (s) { ol.appendChild(step('+', s)); });
         how.appendChild(ol);
+      }
+      if (hash) {
+        var hb = el('div', 'hash');
+        hb.appendChild(el('p', 'hashk', 'SHA-256'));
+        hb.appendChild(el('code', 'hashv', hash));
+        hb.appendChild(el('p', 'hashl', '내려받은 파일이 이 값과 같은지 확인할 수 있습니다.'));
+        if (t.platform === 'windows') {
+          hb.appendChild(el('p', 'hashl', 'PowerShell에서 (결과는 대문자로 나옵니다):'));
+          hb.appendChild(el('code', 'hashc', 'Get-FileHash .\\' + file + ' -Algorithm SHA256'));
+        }
+        how.appendChild(hb);
       }
       if (sum) how.appendChild(link('sum2', '파일 확인값 (SHA-256)', sum, name + ' 파일 확인값 SHA-256'));
       a.appendChild(how);

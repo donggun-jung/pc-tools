@@ -47,6 +47,11 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offse
 .steps{margin:4px 0 0;padding:14px 16px;list-style:none;display:grid;gap:8px;background:var(--bg);border:1px dashed #d8d5cd;border-radius:12px}
 .st{display:flex;gap:10px;font-size:14.5px;color:var(--ink2)}
 .sn{flex:none;font-family:var(--mono);font-size:12px;font-weight:600;line-height:24px;color:var(--accd)}
+.hash{display:grid;gap:6px;margin-top:10px;padding:14px 16px;background:var(--bg);border:1px dashed #d8d5cd;border-radius:12px}
+.hashk{margin:0;font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--accd)}
+.hashl{margin:0;font-size:13px;color:var(--sub)}
+.hashv,.hashc{display:block;font-family:var(--mono);font-size:12.5px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere;word-break:break-all}
+.hashc{word-break:normal;padding:8px 10px;background:var(--paper);border:1px solid var(--line);border-radius:8px}
 .sum2{display:inline-flex;align-items:center;min-height:44px;font-size:13px}
 .empty{padding:14px 16px;border:1px dashed #d8d5cd;border-radius:12px;color:var(--sub);background:rgba(255,255,255,.6)}
 .foot{margin-top:12px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}

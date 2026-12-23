@@ -79,6 +79,35 @@ const hasCard = box => box.all().some(n => n.className === 'card');
   const plat = { tools: [{ name: 'X', platform: 'linux' }] };
   await run('unknown platform only → treated as unusable, local list kept', { local: good, remote: plat },
     b => hasCard(b.windows));
+  // sha256: shown (value + PowerShell command) only when it is 64 lowercase hex characters.
+  const byClass = (box, cls) => box.all().filter(n => n.className === cls);
+  const SHA_RE = /^[0-9a-f]{64}$/;
+  await run('catalog sha256 fields are 64 lowercase hex characters (when present)', { local: good, remote: 'fail' },
+    () => good.tools.every(t => t.sha256 === undefined || (typeof t.sha256 === 'string' && SHA_RE.test(t.sha256))));
+  const withSha = JSON.parse(JSON.stringify(good)); withSha.tools[0].sha256 = 'ab'.repeat(32);
+  await run('valid sha256 shows the value and the PowerShell command', { local: withSha, remote: 'fail' },
+    b => { const v = byClass(b.windows, 'hashv'), c = byClass(b.windows, 'hashc'), f = tool.download.split('/').pop();
+      return v.length === 1 && v[0].textContent === 'ab'.repeat(32)
+        && c.length === 1 && c[0].textContent === 'Get-FileHash .\\' + f + ' -Algorithm SHA256'
+        && links(b.windows).includes(tool.checksum); });
+  const noSha = JSON.parse(JSON.stringify(good)); delete noSha.tools[0].sha256;
+  await run('no sha256 field → no value block, .sha256 link still shown', { local: noSha, remote: 'fail' },
+    b => hasCard(b.windows) && byClass(b.windows, 'hash').length === 0 && links(b.windows).includes(tool.checksum));
+  for (const [label, bad] of [['uppercase', 'AB'.repeat(32)], ['63 chars', 'a'.repeat(63)], ['65 chars', 'a'.repeat(65)],
+    ['with prefix', 'sha256:' + 'a'.repeat(64)], ['number', 12345], ['array', ['a'.repeat(64)]]]) {
+    const c = JSON.parse(JSON.stringify(good)); c.tools[0].sha256 = bad;
+    await run('malformed sha256 (' + label + ') is not shown', { local: c, remote: 'fail' },
+      b => hasCard(b.windows) && byClass(b.windows, 'hash').length === 0 && links(b.windows).includes(tool.checksum));
+  }
+  const html = JSON.parse(JSON.stringify(good)); html.tools[0].sha256 = '<img src=x onerror=alert(1)>' + 'a'.repeat(36);
+  await run('sha256 containing HTML is not shown', { local: html, remote: 'fail' },
+    b => hasCard(b.windows) && byClass(b.windows, 'hash').length === 0 && !/<img/.test(b.windows.textContent));
+  const noDl = JSON.parse(JSON.stringify(withSha)); noDl.tools[0].download = 'https://example.com/x.zip';
+  await run('sha256 without a usable download link is not shown', { local: noDl, remote: 'fail' },
+    b => hasCard(b.windows) && byClass(b.windows, 'hash').length === 0);
+  const mac = JSON.parse(JSON.stringify(withSha)); mac.tools[0].platform = 'mac';
+  await run('mac tool shows the value without the PowerShell command', { local: mac, remote: 'fail' },
+    b => byClass(b.mac, 'hashv').length === 1 && byClass(b.mac, 'hashc').length === 0);
   await run('counts reflect platforms', { local: good, remote: 'fail' },
     (b, c) => c.windows.textContent === '1' && c.mac.textContent === '0' && /아직 없습니다/.test(b.mac.textContent));
 })();
