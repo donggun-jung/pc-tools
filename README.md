@@ -30,8 +30,8 @@ Windows에서 인터넷으로 받은 zip은 **압축을 풀기 전에** 우클�
 
 받은 파일 확인:
 
-- 해시: 페이지의 "설치 방법"에 SHA-256 값이 있다. PowerShell `Get-FileHash .\<파일 이름> -Algorithm SHA256`의 결과(대문자)와 같으면 된다.
-- 빌드 출처(이 저장소의 릴리스 워크플로가 만든 파일인지): `gh attestation verify <파일> -R donggun-jung/pc-tools`
+- 해시: 페이지의 "설치 방법"에 SHA-256 값이 있다. PowerShell `Get-FileHash -LiteralPath '.\<파일 이름>' -Algorithm SHA256`의 결과(대문자)와 같으면 된다.
+- 빌드 출처(이 저장소의 워크플로가 만든 파일인지 확인한다): `gh attestation verify <파일> -R donggun-jung/pc-tools`
 
 ## 도구 추가·새 버전
 

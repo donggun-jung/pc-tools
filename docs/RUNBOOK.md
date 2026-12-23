@@ -27,7 +27,7 @@
 4. Release가 생긴 것을 확인한 **뒤에** `catalog.json`의 `version`·`released`·`download`·`checksum`·`sha256`을 고치는 PR → 머지.
    `sha256`은 Release의 `.sha256` 자산 값(소문자 16진 64자)을 넣고, zip을 저장하지 않고 흘려 계산한 값과 같은지 대조한다:
    `curl -sL <.sha256 주소>` 와 `curl -sL <zip 주소> | shasum -a 256` 의 앞 64자가 같아야 한다. 다르면 넣지 않는다.
-   빌드 출처 증명이 붙었는지는 `gh attestation verify <zip> -R donggun-jung/pc-tools`로 본다(태그 릴리스 잡이 만든다).
+   이 저장소의 워크플로가 만든 파일인지는 `gh attestation verify <zip> -R donggun-jung/pc-tools`로 확인한다(증명은 태그 릴리스 잡이 붙인다).
    페이지는 몇 분 안에 새 목록을 보여준다(GitHub raw 캐시 최대 5분). 서버 재배포는 필요 없다.
 5. 실제 윈도우 PC에서 받은 zip으로 한 번 실행해 본다(에이전트는 Windows를 직접 돌릴 수 없다).
 
