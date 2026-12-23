@@ -20,6 +20,7 @@
       "requirements": "Windows 10 / 11",
       "download": "https://github.com/donggun-jung/pc-tools/releases/download/monitorsaver-v3.1/MonitorSaver-3.1.zip",
       "checksum": "https://github.com/donggun-jung/pc-tools/releases/download/monitorsaver-v3.1/MonitorSaver-3.1.zip.sha256",
+      "sha256": "5ceeb15deacd97e6389c03c84015c6d488f6ab81b97b630e41c7f9d3c82ff5a7",
       "source": "https://github.com/donggun-jung/pc-tools/tree/main/windows/MonitorSaver",
       "steps": [
         "받은 zip 우클릭 → 속성 → '차단 해제'가 보이면 체크 → 확인",
