@@ -24,7 +24,10 @@
 2. PR → GitHub Actions `windows-release`가 Windows에서 빌드하고 `-quit` 실행 확인까지 한다. 초록이면 머지.
 3. main에서 태그: `git tag monitorsaver-v<버전> && git push origin monitorsaver-v<버전>`
    → Actions가 다시 빌드해서 Release(`MonitorSaver-<버전>.zip` + `.sha256`)를 만든다. 태그 버전과 소스 버전이 다르면 실패한다.
-4. Release가 생긴 것을 확인한 **뒤에** `catalog.json`의 `version`·`released`·`download`·`checksum`을 고치는 PR → 머지.
+4. Release가 생긴 것을 확인한 **뒤에** `catalog.json`의 `version`·`released`·`download`·`checksum`·`sha256`을 고치는 PR → 머지.
+   `sha256`은 Release의 `.sha256` 자산 값(소문자 16진 64자)을 넣고, zip을 저장하지 않고 흘려 계산한 값과 같은지 대조한다:
+   `curl -sL <.sha256 주소>` 와 `curl -sL <zip 주소> | shasum -a 256` 의 앞 64자가 같아야 한다. 다르면 넣지 않는다.
+   빌드 출처 증명이 붙었는지는 `gh attestation verify <zip> -R donggun-jung/pc-tools`로 본다(태그 릴리스 잡이 만든다).
    페이지는 몇 분 안에 새 목록을 보여준다(GitHub raw 캐시 최대 5분). 서버 재배포는 필요 없다.
 5. 실제 윈도우 PC에서 받은 zip으로 한 번 실행해 본다(에이전트는 Windows를 직접 돌릴 수 없다).
 
@@ -32,7 +35,7 @@
 
 - Windows: `windows/<도구>/` + README. 빌드가 필요한 도구면 `.github/workflows/windows-release.yml`에 같은 모양의 job과 태그 패턴(`<도구 id>-v*`)을 추가한다.
 - Mac: `mac/<도구>/` + README. 스크립트형 도구는 폴더를 zip으로 묶어 Release에 올리는 workflow를 같은 방식으로 추가한다.
-- `catalog.json`에 항목 추가. 필드: `id`, `name`, `platform`(`windows`|`mac`), `version`, `released`, `summary`, `hotkey`(선택), `hotkey_action`(선택), `details`[], `requirements`, `download`, `checksum`, `source`, `steps`[].
+- `catalog.json`에 항목 추가. 필드: `id`, `name`, `platform`(`windows`|`mac`), `version`, `released`, `summary`, `hotkey`(선택), `hotkey_action`(선택), `details`[], `requirements`, `download`, `checksum`, `sha256`(선택, 소문자 16진 64자 — 형식이 틀리면 페이지는 값을 숨기고 `.sha256` 링크만 보인다), `source`, `steps`[].
   페이지는 `https://github.com/donggun-jung/pc-tools/` 아래의 링크만 보여준다: `download`·`checksum`은 `releases/download/…`, `source`는 `tree/…` 또는 `blob/…`.
 
 ## 페이지(site/) 자체를 바꿀 때

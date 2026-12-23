@@ -28,6 +28,11 @@
 
 Windows에서 인터넷으로 받은 zip은 **압축을 풀기 전에** 우클릭 → 속성 → "차단 해제"를 체크하면 첫 실행 경고가 뜨지 않는다.
 
+받은 파일 확인:
+
+- 해시: 페이지의 "설치 방법"에 SHA-256 값이 있다. PowerShell `Get-FileHash .\<파일 이름> -Algorithm SHA256`의 결과(대문자)와 같으면 된다.
+- 빌드 출처(이 저장소의 릴리스 워크플로가 만든 파일인지): `gh attestation verify <파일> -R donggun-jung/pc-tools`
+
 ## 도구 추가·새 버전
 
 [docs/RUNBOOK.md](docs/RUNBOOK.md) 참고. 요약: 도구 폴더 추가 → PR → 태그(`<도구>-v<버전>`)로 릴리스 → `catalog.json` 갱신. 페이지는 `catalog.json`을 GitHub에서 바로 읽으므로 서버 재배포가 필요 없다.
